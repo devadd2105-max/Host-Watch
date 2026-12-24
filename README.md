@@ -15,7 +15,7 @@ python3 -m hostwatch check LOGS --format alerts > alerts.jsonl
 python3 -m hostwatch simulate
 ```
 
-It reads Windows events saved as JSON lines or a JSON array, flat or in the Winlogbeat shape. Passwords and ticket hashes seen on command lines are masked in the findings.
+It reads Windows events saved as JSON lines or a JSON array, flat or in the Winlogbeat shape. Passwords and ticket hashes written in the usual ways on command lines (such as `/password:`, `/rc4:` or `net user NAME PASSWORD`) are masked in the findings; other forms are not.
 
 ## What it looks for
 
@@ -37,8 +37,9 @@ On a fresh machine with Sysmon it caught 8 of 8 harmless imitations of attacks a
 ## Limits
 
 - Moving between machines is mostly missed (2 of 10). Run [Hop-Watch](https://github.com/devadd2105-max/Hop-Watch) beside it.
-- A single command that lists users or groups is rated low and not alerted, because admins type it too. Several close together are.
-- Easy disguises get past it: `python3 scripts/hard_cases.py` shows 5 of 10 caught. A renamed program or a word split with quotes is not seen.
+- A single command that lists users or groups is rated low and not alerted, because admins type it too. Three or more different ones within 10 minutes are.
+- Easy disguises get past it: `python3 scripts/hard_cases.py` shows 6 of 10 caught. A renamed program, quotes inside a word, a word built from a variable and the same job done through WMI are not seen.
+- Many ordinary apps start themselves from AppData. Apart from a short list (OneDrive, Teams, Discord, Slack, Spotify, Zoom), each gets a medium alert to review, and something that takes one of those listed paths is let through.
 - It reads logs after the fact. It does not block anything.
 - It needs the logging to be on: Sysmon, process creation with command lines, and PowerShell script block logging see the most.
 - Tested on lab recordings and one throwaway machine, not on a real organisation's computers.

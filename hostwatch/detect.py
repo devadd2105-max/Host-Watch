@@ -44,13 +44,14 @@ def run(events):
             m = rules.DISCOVERY.search(cmd)
             # net.exe starts net1.exe with the same words: count that once
             if m and base(e.get("Image") or e.get("NewProcessName")) != "net1.exe" and t:
-                discovery.setdefault(host, []).append((t, m.group(0).lower().replace("net1", "net"), cmd, user_of(e)))
+                kind = m.group(0).lower().replace("net1", "net").replace(".exe", "").replace('"', "")   # "C:\...\net.exe" user -> net user
+                discovery.setdefault(host, []).append((t, " ".join(kind.split()), cmd, user_of(e)))
     for host, seq in discovery.items():
         seq.sort()
         i = 0
         while i < len(seq):
             window = [x for x in seq[i:] if x[0] - seq[i][0] <= timedelta(minutes=10)]
-            kinds = sorted({x[1].split('"')[0].strip() for x in window})
+            kinds = sorted({x[1] for x in window})
             sev = "medium" if len(kinds) >= 3 else "low"
             t = seq[i][0]
             findings.append({"host": host, "user": seq[i][3], "time": t.astimezone(timezone.utc).isoformat(), "_t": t, "severity": sev,

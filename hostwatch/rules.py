@@ -13,6 +13,9 @@ def rx(p):
     return re.compile(p, I)
 
 
+# per-user programs that start themselves from AppData on ordinary machines
+APPDATA_USUAL = (r"microsoft\\onedrive\\onedrive\.exe|microsoft\\teams\\update\.exe|discord\\update\.exe|slack\\slack\.exe|"
+                 r"spotify\\spotify\.exe|zoom\\bin\\zoom\.exe")
 USERDIR = rx(r"\\(users\\[^\\]+\\(appdata|downloads|desktop|documents)|users\\public|programdata|windows\\temp|temp|tmp|perflogs|\$recycle\.bin)\\")
 SHELL = {"cmd.exe", "powershell.exe", "pwsh.exe", "wscript.exe", "cscript.exe", "mshta.exe"}
 SERVERS = {"w3wp.exe", "httpd.exe", "nginx.exe", "tomcat.exe", "tomcat9.exe", "java.exe", "javaw.exe", "sqlservr.exe", "php-cgi.exe"}
@@ -52,7 +55,7 @@ COMMANDS = [(rx(p), s, t, c, n) for p, s, t, c, n in [
     (r"\bnet1?(\.exe)?\"?\s+user\s+.*/add\b|new-localuser\b", "medium", "A user account is being created from the command line", "T1136.001", "Check that this account should exist."),
     (r"\bnet1?(\.exe)?\"?\s+(localgroup|group)\s+\"?(administrators|domain admins|enterprise admins)\"?\s+.*/add|add-localgroupmember\s+.*administrators", "high", "An account is being made an administrator", "T1098", "Remove it unless it was approved."),
     (r"wmic(\.exe)?\"?\s+.*/node:.*process\s+call\s+create", "high", "A program is being started on another machine with WMI", "T1047", "Check the target machine."),
-    (r"(-e(nc|ncodedcommand|c)?\s+[A-Za-z0-9+/=]{40,})", "high", "PowerShell was given a hidden (encoded) command", "T1059.001", "Decode the command and read it."),
+    (r"(-e(c|n(c(o(d(e(d(c(o(m(m(a(nd?)?)?)?)?)?)?)?)?)?)?)?)?\s+[A-Za-z0-9+/=]{40,})", "high", "PowerShell was given a hidden (encoded) command", "T1059.001", "Decode the command and read it."),
     (r"powershell.*(downloadstring|downloadfile|invoke-webrequest|\biwr\b|net\.webclient).*(\|\s*iex|invoke-expression|\biex\b)|iex\s*\(?\s*\(?new-object\s+net\.webclient", "high", "PowerShell is downloading and running code", "T1059.001", "Read what was downloaded."),
     (r"(\\\\\.\\pipe\\(msse-|msagent_|postex_)|\b(msse-\d+-server|msagent_[0-9a-f]+|postex_[0-9a-z_]+)\b)", "high", "A named pipe used by a well-known attack framework appeared", "T1055", "Isolate the machine."),
     (r"python\S*\s+-m\s+(http\.server|simplehttpserver)", "medium", "A web server was started to share files", "T1105", "Check what was being served."),
@@ -79,6 +82,7 @@ REGISTRY = [(rx(k), rx(v) if v else None, s, t, c, n) for k, v, s, t, c, n in [
     (r"^(hku|hkcu)\\.*\\classes\\clsid\\\{[^}]+\}\\(inprocserver32|localserver32)", r"\\(appdata|temp|programdata|users\\public)\\", "high", "A per-user COM entry points at a file in a user folder", "T1546.015", "Delete the entry and inspect the file."),
     (r"\\currentversion\\(windows\\appinit_dlls)$", r".", "high", "A DLL was set to load into every program", "T1546.012", "Clear AppInit_DLLs."),
     (r"\\currentversion\\(run|runonce)\\[^\\]+$", r"powershell|cmd(\.exe)?\s*/c|mshta|wscript|cscript|rundll32|regsvr32|\\temp\\|\\programdata\\|\\users\\public\\|-enc\b|https?:", "high", "A script or hidden command was set to run at every sign-in", "T1547.001", "Remove the Run value and inspect what it starts."),
+    (r"\\currentversion\\(run|runonce)\\[^\\]+$", r'^\s*"?(%(local)?appdata%|(%userprofile%|[a-z]:\\users\\[^\\"]+)\\appdata\\(local|locallow|roaming))\\(?!(' + APPDATA_USUAL + r')(?=["\s]|$))', "medium", "A program in AppData was set to run at every sign-in", "T1547.001", "Check that someone installed it; if not, remove the Run value and keep a copy of the file."),
     (r"\\services\\[^\\]+\\(imagepath|parameters\\servicedll)$", r"powershell|cmd(\.exe)?\s|%comspec%|\\temp\\|\\appdata\\|\\users\\public\\|\\\\\.\\pipe", "high", "A service now starts a shell or a file from a user folder", "T1543.003", "Restore the service's program path."),
 ]]
 
@@ -100,6 +104,8 @@ SCRIPTS = [(rx(p), s, t, c, n) for p, s, t, c, n in [
 DISCOVERY = rx(r"\bnet1?(\.exe)?\"?\s+(user|group|localgroup|view|session|share)\b(?!.*/add)|\bwhoami\b.*/(all|groups|priv)|\bnltest\b|\bquser\b|\bqwinsta\b|\bdsquery\b|\bnetstat\b\s+-\w*o|\btasklist\b|\bsysteminfo\b|get-netsession|get-netlocalgroup|get-domain(group|user|computer)")
 # signed Windows programs that legitimately create threads elsewhere
 THREADERS = {"csrss.exe", "wininit.exe", "services.exe", "svchost.exe", "lsass.exe", "smss.exe", "msmpeng.exe", "wmiprvse.exe", "dwm.exe", "winlogon.exe", "vmtoolsd.exe", "system"}
+# where those programs really live: a file that only borrows the name does not get their pass
+THEIR_HOME = rx(r"^([a-z]:\\windows\\(system32|syswow64)\\(wbem\\)?[^\\]+$|[a-z]:\\program files( \(x86\))?\\|[a-z]:\\programdata\\microsoft\\windows defender\\platform\\)")
 REPLICATION = ("1131f6aa-9c07-11d1-f79f-00c04fc2dcd2", "1131f6ad-9c07-11d1-f79f-00c04fc2dcd2")
 
 
@@ -151,6 +157,11 @@ def script(text):
     return out
 
 
+def windows_own(path):
+    """One of THREADERS by name, and running from its real place (or logged with no path, as "System" is)."""
+    return base(path) in THREADERS and ("\\" not in path or bool(THEIR_HOME.match(path)) and ".." not in path)
+
+
 def lsass_access(source, granted, trace):
     """Another program opening the sign-in process: how passwords are read out of memory."""
     try:
@@ -158,11 +169,11 @@ def lsass_access(source, granted, trace):
     except ValueError:
         return []
     name = base(source)
-    if name in THREADERS:
+    if windows_own(source):
         return []
     reads = mask & 0x10
     unbacked = "UNKNOWN" in trace                      # code running from memory with no file behind it
-    odd = name in SHELL or bool(USERDIR.search(source))
+    odd = name in SHELL or name in THREADERS or bool(USERDIR.search(source))   # in THREADERS here means a borrowed name
     if not (unbacked or (reads and (odd or not re.match(r"[a-z]:\\(windows|windowsazure|program files)", source, I)))):
         return []
     return [("high", f"{name} reached into the memory of the sign-in process", "T1003.001", name, clip(f"{source} opened lsass.exe with access {granted}"),
@@ -198,9 +209,10 @@ def event(e):
             return [("high", "A dump of the sign-in process was written to disk", "T1003.001", base(target), clip(f"{image} wrote {target}"), "Delete the file and reset the passwords of signed-in users.")]
         return []
     if i == "8" and sysmon:
-        src, dst = base(e.get("SourceImage")), base(e.get("TargetImage"))
-        if src and src not in THREADERS and src != dst:
-            sev = "high" if src in SHELL or USERDIR.search(str(e.get("SourceImage"))) or "windows\\system32\\wuauclt" in str(e.get("SourceImage")).lower() else "medium"
+        source, target = str(e.get("SourceImage") or ""), str(e.get("TargetImage") or "")
+        src, dst = base(source), base(target)
+        if src and not windows_own(source) and source.lower() != target.lower():
+            sev = "high" if src in SHELL or src in THREADERS or USERDIR.search(str(e.get("SourceImage"))) or "windows\\system32\\wuauclt" in str(e.get("SourceImage")).lower() else "medium"
             return [(sev, f"{src} started a thread inside another program", "T1055", f"{src} -> {dst}", clip(f"{e.get('SourceImage')} -> {e.get('TargetImage')}"), "Check whether either program should be doing this.")]
         return []
     if i in ("19", "20", "21") and sysmon or i == "5861":

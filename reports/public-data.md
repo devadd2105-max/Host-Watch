@@ -41,6 +41,10 @@ Host-Watch alerted on 45 of 59 and named the right technique for 25 of 56. The h
 - In the lab recordings, Azure's own agent programs opening the sign-in process were flagged in 4 of 117. It is left as it was, so the scores match the committed rules.
 - There is no labelled set of normal real-world Windows logs in this test, so the true false alarm rate is unknown.
 
+## Changes made since
+
+In December 2026 a review led to fixes: programs that only borrow a Windows program's name, Run keys pointing into AppData, quoted program paths when counting survey commands, and shortened forms of PowerShell's encoded-command switch. Both halves were run again and gave the same findings. The fixes were not written from the second half's events, but it is no longer scored against frozen rules.
+
 ## Run it again
 
 `python3 -I scripts/score.py FOLDER held`, where FOLDER holds the unzipped recordings (the script explains the layout). The split is in `scripts/split.json`.

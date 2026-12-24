@@ -52,6 +52,39 @@ class Rules(unittest.TestCase):
         self.assertEqual(len(found(bad)), 1)
         self.assertEqual(found(ok), [])
 
+    def test_borrowed_windows_name_gets_no_pass(self):
+        lsass = "C:\\Windows\\System32\\lsass.exe"
+        for fake in ("C:\\Users\\bob\\AppData\\Local\\Temp\\svchost.exe", "C:\\Windows\\svchost.exe", "C:\\Users\\b\\svchost.exe"):
+            self.assertEqual(len(found(sysmon(10, SourceImage=fake, TargetImage=lsass, GrantedAccess="0x1010", CallTrace=""))), 1, fake)
+            self.assertEqual([f["severity"] for f in found(sysmon(8, SourceImage=fake, TargetImage=lsass))], ["high"], fake)
+        for real in ("C:\\Windows\\System32\\svchost.exe", "C:\\Windows\\System32\\wbem\\WmiPrvSE.exe",
+                     "C:\\ProgramData\\Microsoft\\Windows Defender\\Platform\\4.1\\MsMpEng.exe"):
+            self.assertEqual(found(sysmon(10, SourceImage=real, TargetImage=lsass, GrantedAccess="0x1010", CallTrace=""),
+                                   sysmon(8, SourceImage=real, TargetImage=lsass)), [], real)
+
+    def test_run_key_into_appdata(self):
+        key = "HKU\\S-1\\Software\\Microsoft\\Windows\\CurrentVersion\\Run\\Upd"
+        for value in ("C:\\Users\\bob\\AppData\\Roaming\\upd.exe", '"%LOCALAPPDATA%\\x\\y.exe" /q',
+                      "%USERPROFILE%\\AppData\\LocalLow\\z.exe", "C:\\Users\\bob\\AppData\\Roaming\\Zoom\\bin\\Zoom.exe.scr"):
+            self.assertEqual([f["technique"] for f in found(sysmon(13, TargetObject=key, Details=value, Image="a.exe"))], ["T1547.001"], value)
+        for value in ('"C:\\Users\\bob\\AppData\\Local\\Microsoft\\OneDrive\\OneDrive.exe" /background',
+                      "C:\\Users\\bob\\AppData\\Local\\Microsoft\\Teams\\Update.exe --processStart Teams.exe",
+                      '"C:\\Program Files\\App\\app.exe" --data C:\\Users\\bob\\AppData\\Roaming\\App'):
+            self.assertEqual(found(sysmon(13, TargetObject=key, Details=value, Image="a.exe")), [], value)
+
+    def test_quoted_full_paths_count_as_different_commands(self):
+        net = '"C:\\Windows\\System32\\net.exe" '
+        f = found(*[proc(net + c, image="C:\\Windows\\System32\\net.exe", t=f"2026-12-01 10:0{n}:00") for n, c in enumerate(["user", "group", "view"])])
+        self.assertEqual([x["technique"] for x in f], ["T1087"])
+        same = found(*[proc(c, t=f"2026-12-01 10:0{n}:00") for n, c in enumerate([net + "user", "net user", "net1 user"])])
+        self.assertEqual(same, [])
+
+    def test_shortened_encoded_command_switches(self):
+        for switch in ("-e", "-ec", "-en", "-enc", "-encod", "-EncodedComman", "-encodedcommand"):
+            f = found(proc(f"powershell {switch} " + "QQBCAEMA" * 8))
+            self.assertEqual([x["technique"] for x in f], ["T1059.001"], switch)
+        self.assertEqual(found(proc("powershell -ExecutionPolicy " + "A" * 48)), [])
+
     def test_dcsync_by_a_person_not_by_a_domain_controller(self):
         p = "%%7688 {1131f6aa-9c07-11d1-f79f-00c04fc2dcd2}"
         self.assertTrue(found(flat({"EventID": 4662, "Properties": p, "SubjectUserName": "bob"})))
