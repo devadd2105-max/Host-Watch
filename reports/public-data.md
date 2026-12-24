@@ -38,7 +38,7 @@ Host-Watch alerted on 45 of 59 and named the right technique for 25 of 56. The h
 ## False alarms
 
 - On a made-up ordinary day of office and admin work (605 events, five machines): 7 medium findings, no high ones. The day was written by the same hand as the rules, so read this as a floor.
-- In the lab recordings, Azure's own guest agent opening the sign-in process was flagged in 4 of 117. It is left as it was, so the scores match the committed rules.
+- In the lab recordings, Azure's own agent programs opening the sign-in process were flagged in 4 of 117. It is left as it was, so the scores match the committed rules.
 - There is no labelled set of normal real-world Windows logs in this test, so the true false alarm rate is unknown.
 
 ## Run it again
