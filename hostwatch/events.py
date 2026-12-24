@@ -49,10 +49,10 @@ def read(paths, problems):
                             continue
                         try:
                             row = json.loads(row)
-                        except ValueError:
+                        except (ValueError, RecursionError):
                             problems.append(f"{os.path.basename(path)}:{n + 1}: not JSON")
                             continue
                     if isinstance(row, dict):
                         yield flat(row)
-            except ValueError:
+            except (ValueError, RecursionError):
                 problems.append(f"{os.path.basename(path)}: not JSON")
