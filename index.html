@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Host-Watch: attacks on a Windows machine, from its event logs</title>
+<meta name="description" content="Finds attacks on a Windows machine itself, from its event logs: programs that should not be running, passwords being stolen, logging being switched off, and ways of staying on the machine. It is the Windows host detector in the [Defence-Hub](https://github.com/devadd2105-max/Defence-Hub) set, and also runs on its own with nothing but Python.">
+<meta name="author" content="Balamurugan Devadarshan">
+<meta name="theme-color" content="#060b1f">
+<link rel="preconnect" href="https://fonts.googleapis.com"><link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Manrope:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="assets/terminal.css">
+</head>
+<body>
+<a class="skip" href="#main">Skip to content</a>
+<header class="bar"><div class="wrap">
+  <a class="who" href="https://devadd2105-max.github.io/"><span class="logo">BD</span><span><b>devadarshan</b>@sec:~/host-watch</span></a>
+  <nav class="nav" aria-label="On this page"><a href="#run-it">run it</a><a href="#what-it-looks-for">what it looks for</a><a href="#tested-on-public-attack-recordings">tested on public attack recordings</a><a href="#limits">limits</a></nav>
+</div></header>
+<main id="main" class="wrap">
+  <div class="term">
+    <div class="tb" aria-hidden="true"><i></i><i></i><i></i><span>~/host-watch — bash</span></div>
+    <div class="body">
+      <p class="prompt" aria-hidden="true"><b>$</b> ./host-watch --about<span class="cursor"></span></p>
+      <h1>Host-Watch</h1>
+      <p class="tagline">attacks on a Windows machine, from its event logs</p>
+      <p class="summary">Finds attacks on a Windows machine itself, from its event logs: programs that should not be running, passwords being stolen, logging being switched off, and ways of staying on the machine. It is the Windows host detector in the <a href="https://github.com/devadd2105-max/Defence-Hub">Defence-Hub</a> set, and also runs on its own with nothing but Python.</p>
+      <ul class="chips" aria-label="Topics"><li>Windows endpoint</li><li>MITRE ATT&amp;CK</li><li>Python stdlib only</li></ul>
+      <div class="actions"><a class="btn pri" href="https://github.com/devadd2105-max/Host-Watch">View the code</a><a class="btn sec" href="#run-it">Read on</a></div>
+    </div>
+  </div>
+  <ul class="stats" aria-label="Key facts"><li class="stat"><div class="v">45/58</div><div class="l">unseen lab attacks alerted</div><div class="n">41 ignoring log clearing</div></li><li class="stat"><div class="v">10</div><div class="l">tests</div><div class="n">run before publishing</div></li><li class="stat"><div class="v">4/10</div><div class="l">disguises caught</div><div class="n">the misses are listed</div></li></ul>
+  <section id="run-it" aria-labelledby="h-run-it"><h2 id="h-run-it">run it</h2><pre><code>python3 -m hostwatch check LOGS_FOLDER
+python3 -m hostwatch check events.json --format md
+python3 -m hostwatch check LOGS --format alerts &gt; alerts.jsonl
+python3 -m hostwatch simulate</code></pre><p>It reads Windows events saved as JSON lines or a JSON array, flat or in the Winlogbeat shape. Passwords and ticket hashes seen on command lines are masked in the findings.</p></section><section id="what-it-looks-for" aria-labelledby="h-what-it-looks-for"><h2 id="h-what-it-looks-for">what it looks for</h2><div class="tbl"><table><thead><tr><th scope="col">Stage</th><th scope="col">Examples</th></tr></thead><tbody><tr><td>Execution</td><td>hidden PowerShell commands, built-in Windows programs used to run code, a web server or document starting a shell</td></tr><tr><td>Persistence</td><td>Run keys, scheduled tasks, services, WMI subscriptions, sign-in settings, new accounts</td></tr><tr><td>Stealing passwords</td><td>another program reading the sign-in process, copies of the password stores, DCSync</td></tr><tr><td>Switching off defences</td><td>audit policy, event log, command line and PowerShell logging, antivirus, firewall</td></tr></tbody></table></div></section><section id="tested-on-public-attack-recordings" aria-labelledby="h-tested-on-public-attack-recordings"><h2 id="h-tested-on-public-attack-recordings">tested on public attack recordings</h2><p>The rules were written from one half of 117 lab recordings and scored once on the other half: an alert on 45 of 58 attacks (41 if the lab clearing its own logs is ignored), against 16 for the two earlier tools. The full method, scores and false alarms are in <a href="https://github.com/devadd2105-max/Host-Watch/blob/main/reports/public-data.md">the test report</a>.</p></section><section id="limits" aria-labelledby="h-limits"><h2 id="h-limits">limits</h2><ul class="log"><li><span>Moving between machines is mostly missed (2 of 10). Run <a href="https://github.com/devadd2105-max/Hop-Watch">Hop-Watch</a> beside it.</span></li><li><span>A single command that lists users or groups is rated low and not alerted, because admins type it too. Several close together are.</span></li><li><span>Easy disguises get past it: <code>python3 scripts/hard_cases.py</code> shows 4 of 10 caught. A renamed program or a word split with a caret is not seen.</span></li><li><span>It reads logs after the fact. It does not block anything.</span></li><li><span>It needs the logging to be on: Sysmon, process creation with command lines, and PowerShell script block logging see the most.</span></li><li><span>Tested on lab recordings only, not on a real organisation's machines.</span></li></ul></section>
+</main>
+<footer><div class="wrap">
+  <span>Built by Balamurugan <b>Devadarshan</b></span>
+  <span><a href="https://devadd2105-max.github.io/">Portfolio</a> · <a href="https://github.com/devadd2105-max/Host-Watch">Source on GitHub</a></span>
+</div></footer>
+</body>
+</html>
