@@ -27,6 +27,11 @@ class Rules(unittest.TestCase):
         f = found(proc('"C:\\windows\\system32\\reg.exe" save HKLM\\sam sam'))
         self.assertEqual(f[0]["technique"], "T1003.002")
 
+    def test_caret_disguise_is_seen_and_evidence_keeps_it(self):
+        f = found(proc("wev^tutil c^l Security"))
+        self.assertEqual(f[0]["technique"], "T1685.005")
+        self.assertIn("wev^tutil", f[0]["evidence"])
+
     def test_web_server_starting_a_shell(self):
         f = found(proc("cmd /c whoami", parent="c:\\windows\\system32\\inetsrv\\w3wp.exe"))
         self.assertIn("T1505.003", [x["technique"] for x in f])

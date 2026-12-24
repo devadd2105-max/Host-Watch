@@ -1,0 +1,26 @@
+<Sysmon schemaversion="4.50">
+  <EventFiltering>
+    <ProcessCreate onmatch="exclude"/>
+    <RegistryEvent onmatch="include">
+      <TargetObject condition="contains">\CurrentVersion\Run</TargetObject>
+      <TargetObject condition="contains">\Services\</TargetObject>
+      <TargetObject condition="contains">\Control\Lsa</TargetObject>
+      <TargetObject condition="contains">\Control\MiniNt</TargetObject>
+      <TargetObject condition="contains">\Windows Defender\</TargetObject>
+      <TargetObject condition="contains">Image File Execution Options</TargetObject>
+      <TargetObject condition="contains">\Winlogon\</TargetObject>
+      <TargetObject condition="contains">UserInitMprLogonScript</TargetObject>
+      <TargetObject condition="contains">\shell\open\command</TargetObject>
+      <TargetObject condition="contains">\WINEVT\</TargetObject>
+    </RegistryEvent>
+    <ProcessAccess onmatch="include">
+      <TargetImage condition="end with">lsass.exe</TargetImage>
+    </ProcessAccess>
+    <CreateRemoteThread onmatch="exclude"/>
+    <FileCreate onmatch="include">
+      <TargetFilename condition="contains">\Start Menu\Programs\Startup\</TargetFilename>
+      <TargetFilename condition="end with">.dmp</TargetFilename>
+    </FileCreate>
+    <WmiEvent onmatch="exclude"/>
+  </EventFiltering>
+</Sysmon>

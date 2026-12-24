@@ -108,12 +108,18 @@ def clip(s, n=220):
     return s if len(s) <= n else s[:n] + "..."
 
 
+def uncaret(cmd):
+    """cmd.exe drops a lone ^ before running a command, so wev^tutil runs wevtutil. ^^ means one real ^."""
+    return re.sub(r"\^(.)", r"\1", cmd)
+
+
 def command(cmd, image, parent):
     out = []
     name, pname = base(image), base(parent)
     cmd = re.sub(r'^\s*"([^"]+\.exe)"', r"\1", cmd, flags=I)      # "C:\...\reg.exe" save  ->  C:\...\reg.exe save
+    plain = uncaret(cmd)
     for pattern, sev, title, tech, step in COMMANDS:
-        if pattern.search(cmd):
+        if pattern.search(plain):
             out.append((sev, title, tech, name, clip(cmd), step))
     if name in SHELL and pname in SERVERS:
         out.append(("high", f"The server program {pname} started a shell", "T1505.003", pname, clip(cmd), "Look for a planted page or an unpatched flaw in the server."))

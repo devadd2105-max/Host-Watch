@@ -1,0 +1,60 @@
+name: Test on real Windows
+on:
+  workflow_dispatch:
+  push:
+    paths: ["hostwatch/**", "wintest/**", ".github/workflows/windows-test.yml"]
+permissions:
+  contents: read
+jobs:
+  windows:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Sysmon from Microsoft and turn logging on
+        shell: pwsh
+        run: |
+          Invoke-WebRequest https://download.sysinternals.com/files/Sysmon.zip -OutFile Sysmon.zip
+          Expand-Archive Sysmon.zip sysmon
+          $sig = Get-AuthenticodeSignature sysmon\Sysmon64.exe
+          if ($sig.Status -ne 'Valid' -or $sig.SignerCertificate.Subject -notmatch 'O=Microsoft Corporation') { throw 'Sysmon signature check failed' }
+          sysmon\Sysmon64.exe -accepteula -i wintest\sysmon.xml
+          $key = 'HKLM:\SOFTWARE\Policies\Microsoft\Windows\PowerShell\ScriptBlockLogging'
+          New-Item $key -Force | Out-Null
+          Set-ItemProperty $key EnableScriptBlockLogging 1
+          auditpol /set /subcategory:"User Account Management" /success:enable
+          auditpol /set /subcategory:"Other Object Access Events" /success:enable
+          auditpol /set /subcategory:"Audit Policy Change" /success:enable
+      - name: Record ordinary activity
+        shell: pwsh
+        run: |
+          Start-Sleep 5
+          "QUIET_FROM=$((Get-Date).ToString('o'))" >> $env:GITHUB_ENV
+          foreach ($i in 1..3) {
+            ipconfig /all | Out-Null
+            ping -n 2 127.0.0.1 | Out-Null
+            Get-Service | Out-Null
+            Get-Process | Out-Null
+            git log --oneline | Out-Null
+            python -c "print('hello')"
+            reg query HKLM\SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall | Out-Null
+            schtasks /query | Out-Null
+            Start-Sleep 40
+          }
+          "QUIET_TO=$((Get-Date).ToString('o'))" >> $env:GITHUB_ENV
+      - name: Run harmless drills
+        shell: pwsh
+        run: |
+          Start-Sleep 5
+          "DRILL_FROM=$((Get-Date).ToString('o'))" >> $env:GITHUB_ENV
+          python wintest\drills.py
+          Start-Sleep 15
+          "DRILL_TO=$((Get-Date).ToString('o'))" >> $env:GITHUB_ENV
+      - name: Export the events and judge them
+        shell: pwsh
+        env:
+          PYTHONUTF8: "1"
+        run: |
+          .\wintest\export.ps1 -From ([datetime]$env:QUIET_FROM) -To ([datetime]$env:QUIET_TO) -Out quiet.jsonl
+          .\wintest\export.ps1 -From ([datetime]$env:DRILL_FROM) -To ([datetime]$env:DRILL_TO) -Out drills.jsonl
+          python wintest\judge.py
