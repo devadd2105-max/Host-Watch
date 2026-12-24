@@ -30,11 +30,15 @@ It reads Windows events saved as JSON lines or a JSON array, flat or in the Winl
 
 The rules were written from one half of 117 lab recordings and scored once on the other half: an alert on 45 of 58 attacks (41 if the lab clearing its own logs is ignored), against 16 for the two earlier tools. The full method, scores and false alarms are in [the test report](reports/public-data.md).
 
+## Tested on a real Windows machine
+
+On a fresh machine with Sysmon it caught 8 of 8 harmless imitations of attacks and raised no alert on two minutes of ordinary commands. Details and caveats are in [the Windows test](reports/windows-test.md).
+
 ## Limits
 
 - Moving between machines is mostly missed (2 of 10). Run [Hop-Watch](https://github.com/devadd2105-max/Hop-Watch) beside it.
 - A single command that lists users or groups is rated low and not alerted, because admins type it too. Several close together are.
-- Easy disguises get past it: `python3 scripts/hard_cases.py` shows 4 of 10 caught. A renamed program or a word split with a caret is not seen.
+- Easy disguises get past it: `python3 scripts/hard_cases.py` shows 5 of 10 caught. A renamed program or a word split with quotes is not seen.
 - It reads logs after the fact. It does not block anything.
 - It needs the logging to be on: Sysmon, process creation with command lines, and PowerShell script block logging see the most.
-- Tested on lab recordings only, not on a real organisation's machines.
+- Tested on lab recordings and one throwaway machine, not on a real organisation's computers.
